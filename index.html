@@ -257,7 +257,7 @@ tr.off td { color: var(--fg-3); }
     <p data-i18n="note1">All data comes straight from each exchange's public API in your browser and refreshes every 60 seconds. Volume is summed in the base asset (BTC), so USDT, USD, USDC, FDUSD, EUR and KRW markets add up directly.</p>
     <p data-i18n="note2">USD value is each candle's BTC volume × the Binance BTC/USDT close. The rightmost candle is still in progress.</p>
     <p data-i18n="note3">Gate and HTX have faced persistent allegations of inflating volume through wash trading, so they're marked Flagged and left out of the default Trusted exchanges preset. Share over time uses a rolling 24-hour sum (7 days on the daily chart) instead of single candles to cut noise.</p>
-    <p data-i18n="note4">HTX daily candles close on UTC+8 and Bithumb's on KST, so they're a few hours off from the other exchanges' UTC days. Some exchanges (such as Bybit) may be blocked depending on your region; failed exchanges drop out of the total and show in the Status column.</p>
+    <p data-i18n="note4">Daily candles run on UTC days. HTX and Bithumb close their own days at other hours, so their daily volume is rebuilt from shorter candles; for Bithumb days more than about a week old, the 4-hour candle that spans midnight UTC is split evenly by hour. Some exchanges (such as Bybit) may be blocked depending on your region; failed exchanges drop out of the total and show in the Status column.</p>
   </div>
 </div>
 
@@ -358,7 +358,7 @@ const T = {
     note1: '모든 데이터는 각 거래소의 공개 API에서 브라우저가 직접 가져오며 60초마다 갱신됩니다. 거래량은 기초자산(BTC) 수량을 합산하므로 USDT·USD·USDC·FDUSD·EUR·KRW 마켓을 그대로 더할 수 있습니다.',
     note2: 'USD 환산은 각 봉의 BTC 거래량 × 바이낸스 BTC/USDT 종가입니다. 가장 오른쪽 봉은 진행 중인 봉입니다.',
     note3: '게이트와 HTX는 자전거래로 거래량이 부풀려졌다는 의혹을 받아 온 곳이라 ‘주의’로 표시하고, 기본값인 ‘신뢰 거래소’ 프리셋에서는 뺍니다. 점유율 추이는 봉 하나가 아니라 24시간(일봉은 7일) 이동 합계로 계산해 노이즈를 줄였습니다.',
-    note4: 'HTX의 1일 봉은 UTC+8, 빗썸의 1일 봉은 KST 기준이라 다른 거래소의 UTC 일봉과 몇 시간 어긋납니다. 일부 거래소(바이비트 등)는 접속 지역에 따라 차단될 수 있으며, 실패한 거래소는 합산에서 빠지고 상태 열에 표시됩니다.',
+    note4: '1일 봉은 UTC 날짜 기준입니다. HTX와 빗썸은 하루가 끝나는 시각이 달라서 더 짧은 봉을 합쳐 UTC 하루로 다시 계산합니다. 약 일주일보다 오래된 빗썸 일봉은 UTC 자정에 걸친 4시간봉을 시간별로 똑같이 나눠 넣습니다. 일부 거래소(바이비트 등)는 접속 지역에 따라 차단될 수 있으며, 실패한 거래소는 합산에서 빠지고 상태 열에 표시됩니다.',
   },
   en: {
     title: 'Aggregated BTC Spot Volume',
@@ -447,7 +447,7 @@ const T = {
     note1: "All data comes straight from each exchange's public API in your browser and refreshes every 60 seconds. Volume is summed in the base asset (BTC), so USDT, USD, USDC, FDUSD, EUR and KRW markets add up directly.",
     note2: "USD value is each candle's BTC volume × the Binance BTC/USDT close. The rightmost candle is still in progress.",
     note3: "Gate and HTX have faced persistent allegations of inflating volume through wash trading, so they're marked Flagged and left out of the default Trusted exchanges preset. Share over time uses a rolling 24-hour sum (7 days on the daily chart) instead of single candles to cut noise.",
-    note4: "HTX daily candles close on UTC+8 and Bithumb's on KST, so they're a few hours off from the other exchanges' UTC days. Some exchanges (such as Bybit) may be blocked depending on your region; failed exchanges drop out of the total and show in the Status column.",
+    note4: "Daily candles run on UTC days. HTX and Bithumb close their own days at other hours, so their daily volume is rebuilt from shorter candles; for Bithumb days more than about a week old, the 4-hour candle that spans midnight UTC is split evenly by hour. Some exchanges (such as Bybit) may be blocked depending on your region; failed exchanges drop out of the total and show in the Status column.",
   },
 };
 
@@ -524,8 +524,8 @@ const fetchers = {
     if (j.retCode !== 0) throw new Error(j.retMsg || 'Bybit error');
     return j.result.list.map(r => [r[0] / 1000, +r[5]]);
   },
-  async upbit(market, tf) { return upbitLike('https://api.upbit.com', market, tf, true); },
-  async bithumb(market, tf) { return upbitLike('https://api.bithumb.com', market, tf, false); },
+  async upbit(market, tf) { return upbitLike('https://api.upbit.com', market, tf.upbit, N, { viaProxy: true }); },
+  async bithumb(market, tf) { return bithumbCandles(market, tf); },
   async bitget(sym, tf) {
     const j = await getJSON(`https://api.bitget.com/api/v2/spot/market/candles?symbol=${sym}&granularity=${tf.bitget}&limit=${N}`);
     if (j.code !== '00000') throw new Error(j.msg || 'Bitget error');
@@ -536,7 +536,9 @@ const fetchers = {
     return rows.map(r => [+r[0], +r[6]]);
   },
   async htx(sym, tf) {
-    const j = await getJSON(`https://api.huobi.pro/market/history/kline?symbol=${sym}&period=${tf.htx}&size=${N}`);
+    // HTX days start at 16:00 UTC, so build UTC days from 4h candles.
+    const daily = tf.sec === 86400;
+    const j = await getJSON(`https://api.huobi.pro/market/history/kline?symbol=${sym}&period=${daily ? '4hour' : tf.htx}&size=${daily ? N * 6 : N}`);
     if (j.status !== 'ok') throw new Error(j['err-msg'] || 'HTX error');
     return j.data.map(r => [r.id, +r.amount]);
   },
@@ -559,23 +561,38 @@ async function proxied(params, directUrl) {
   catch { return getJSON(directUrl); }
 }
 
-async function upbitLike(base, market, tf, viaProxy) {
+// Upbit and Bithumb share an API shape, 200 candles a page. Upbit's `to` cursor is UTC; Bithumb's is KST and rejects a "Z".
+async function upbitLike(base, market, unit, count, { viaProxy = false, kstCursor = false } = {}) {
   const out = [];
   let to = '';
-  while (out.length < N) {
-    const direct = `${base}/v1/candles/${tf.upbit}?market=${market}&count=200${to ? '&to=' + to : ''}`;
-    const params = { src: 'upbit', unit: tf.upbit, market, count: 200, ...(to ? { to } : {}) };
+  while (out.length < count) {
+    const direct = `${base}/v1/candles/${unit}?market=${market}&count=200${to ? '&to=' + to : ''}`;
+    const params = { src: 'upbit', unit, market, count: 200, ...(to ? { to } : {}) };
     const rows = await (viaProxy ? proxied(params, direct) : getJSON(direct));
-    if (!Array.isArray(rows) || !rows.length) break;
-    // Daily candles: key by the KST date so Bithumb's KST-midnight day lands on the UTC day it mostly overlaps.
-    for (const r of rows) {
-      const t = tf.upbit === 'days' ? r.candle_date_time_kst.slice(0, 10) + 'T00:00:00Z' : r.candle_date_time_utc + 'Z';
-      out.push([Date.parse(t) / 1000, +r.candle_acc_trade_volume]);
-    }
-    to = rows[rows.length - 1].candle_date_time_utc + 'Z';
+    if (!Array.isArray(rows)) throw new Error(rows?.error?.message || 'unexpected response');
+    if (!rows.length) break;
+    for (const r of rows) out.push([Date.parse(r.candle_date_time_utc + 'Z') / 1000, +r.candle_acc_trade_volume]);
+    const oldest = rows[rows.length - 1];
+    to = kstCursor ? oldest.candle_date_time_kst : oldest.candle_date_time_utc + 'Z';
     if (rows.length < 200) break;
   }
   return out;
+}
+
+// Bithumb's 4h and daily candles start on KST boundaries, so rebuild UTC ones from shorter candles.
+async function bithumbCandles(market, tf) {
+  const get = (unit, count) => upbitLike('https://api.bithumb.com', market, unit, count, { kstCursor: true });
+  if (tf.sec < 14400) return get(tf.upbit, N);
+  if (tf.sec === 14400) return get('minutes/60', N * 4);
+  // 300 days of 1h candles would take 36 requests: use 1h for the latest week, and before that
+  // 4h candles spread evenly over their four hours (only the one spanning midnight UTC is approximate).
+  const [hours, blocks] = await Promise.all([get('minutes/60', 200), get('minutes/240', N * 6)]);
+  const oldestHour = Math.min(...hours.map(r => r[0]));
+  const cut = Math.min(...blocks.map(r => r[0]).filter(t => t >= oldestHour));
+  return [
+    ...hours.filter(r => r[0] >= cut),
+    ...blocks.filter(r => r[0] < cut).flatMap(([t, v]) => [0, 1, 2, 3].map(h => [t + h * 3600, v / 4])),
+  ];
 }
 
 // Colors follow the exchange, never its rank. Slots 1–8 plus a neutral "other".
@@ -645,12 +662,16 @@ function fmtUsd(v) {
 }
 const fmtVal = v => state.unit === 'usd' ? fmtUsd(v) : fmtBtc(v) + ' BTC';
 const fmtPx = v => nf0.format(v);
-const tzShift = -new Date().getTimezoneOffset() * 60;   // chart draws UTC; shift to local wall time
+// The chart draws UTC; shift intraday candles to local wall time. Daily candles are UTC days, so they keep their UTC date.
+let tzShift;
+function updateTzShift() { tzShift = state.tf === '1d' ? 0 : -new Date().getTimezoneOffset() * 60; }
+updateTzShift();
 function fmtTime(tSec) {
   const d = new Date(tSec * 1000);
+  if (state.tf === '1d') return d.toISOString().slice(0, 10);
   const p = n => String(n).padStart(2, '0');
   const day = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  return state.tf === '1d' ? day : `${day} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${day} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 // ---------- data loading ----------
@@ -1170,7 +1191,7 @@ function persist() {
 
 document.getElementById('tfSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.tf === state.tf) return;
-  state.tf = b.dataset.tf; persist(); renderControls();
+  state.tf = b.dataset.tf; updateTzShift(); persist(); renderControls();
   state.price = []; lastSeriesKey = '';
   loadAll().then(() => chart.timeScale().fitContent());
 });
