@@ -19,3 +19,5 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/healthcheck.mjs
+      - run: node scripts/test-candles.mjs
+        if: ${{ !cancelled() }}
