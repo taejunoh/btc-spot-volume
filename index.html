@@ -153,6 +153,37 @@ tr.off td { color: var(--fg-3); }
 .ok { color: var(--up); font-size: 12px; }
 .notes { font-size: 12px; color: var(--fg-3); line-height: 1.7; max-width: 80ch; }
 .notes p { margin: 0; }
+/* Phones: figures two by two, then the interval and the chart, so the chart shows on the first screen.
+   The other settings follow it. */
+@media (max-width: 640px) {
+  body { padding-block-start: 12px; }
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  header { gap: 6px; }
+  .actions { width: 100%; gap: 6px; }
+  .status { font-size: 11px; gap: 5px; margin-right: auto; }
+  .linkbtn { font-size: 12px; padding: 3px 8px; }
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile { padding: 8px 12px 8px 16px; }
+  .tile .label, .tile .sub, .tile .err { font-size: 11px; line-height: 1.4; }
+  .tile .big { font-size: 20px; }
+  .controls { display: contents; }
+  .controls .group:not(:first-child) { order: 1; }
+  .chips { order: 2; }
+  .sharebox { order: 3; }
+  .tablewrap { order: 4; }
+  .notes { order: 5; }
+  .chartbox:not(.sharebox) { height: 460px; min-height: 0; }
+  .legend { font-size: 11px; padding: 6px 10px; min-height: 0; }
+  .legend .head { gap: 0 10px; }
+  .legend .err { font-size: inherit; }
+  /* One swipeable line instead of a list that pushes the chart down. */
+  .legend .rows { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .legend .rows::-webkit-scrollbar { display: none; }
+  .legend .rows > * { flex: none; }
+  /* The share bands need every color named, and nothing below is waiting for the space. */
+  .chartbox.sharebox { height: 400px; }
+  .sharebox .legend .rows { flex-wrap: wrap; }
+}
 </style>
 </head>
 <body>
@@ -958,6 +989,7 @@ function initChart() {
     rightPriceScale: { borderColor: c.grid, minimumWidth: SCALE_W },
     timeScale: { borderColor: c.grid, timeVisible: true, secondsVisible: false, rightOffset: 4 },
     crosshair: { mode: LC.CrosshairMode.Normal },
+    handleScroll: { vertTouchDrag: false },   // a vertical swipe scrolls the page, not the chart
     localization: { locale: LOCALE },
   });
   priceSeries = chart.addSeries(LC.CandlestickSeries, {
@@ -1023,6 +1055,7 @@ function initShareChart() {
     rightPriceScale: { borderColor: c.grid, minimumWidth: SCALE_W, scaleMargins: { top: 0.06, bottom: 0.02 } },
     timeScale: { borderColor: c.grid, timeVisible: true, secondsVisible: false, rightOffset: 4 },
     crosshair: { mode: LC.CrosshairMode.Normal },
+    handleScroll: { vertTouchDrag: false },   // a vertical swipe scrolls the page, not the chart
     localization: { locale: LOCALE, priceFormatter: v => v.toFixed(0) + '%' },
   });
   // Both charts hold one point per price candle, so logical ranges map one to one.
