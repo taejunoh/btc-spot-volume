@@ -52,6 +52,46 @@ function checkDates() {
   return errors;
 }
 
+// ---------- projection (offline) ----------
+function checkProjection() {
+  const errors = [];
+  const { projectClose, blendProfiles, hourlyProfile } = new Function(
+    `${slice('// ---------- projection ----------', '// ---------- derived series ----------')}\nreturn { projectClose, blendProfiles, hourlyProfile };`,
+  )();
+  // Written so that NaN and null fail too.
+  const near = (label, got, expected, tolerance = 0.01) => {
+    if (!(typeof got === 'number' && Math.abs(got - expected) <= tolerance)) errors.push(`${label}: got ${got}, expected ${expected}`);
+  };
+  const P = [...Array(12).fill(0.03), 0.04, 0.06, 0.12, 0.10, ...Array(8).fill(0.04)];
+  const day = Date.UTC(2026, 11, 3) / 1000;
+  const at = (h, m = 0, s = 0) => day + h * 3600 + m * 60 + s;
+  const run = (start, sec, now, total, prev, profile = P, count = 20) =>
+    projectClose({ total, prev: Array(count).fill(prev), profile, start, sec, now });
+
+  near('1d', run(day, 86400, at(10), 41046, 24563), 117175.03);
+  near('1d, no profile', run(day, 86400, at(10), 41046, 24563, null), 98510.40);
+  near('1d, 19 candles', run(day, 86400, at(10), 41046, 24563, P, 19), 98510.40);
+  near('4h', run(at(12), 14400, at(13, 30), 1000, 3000), 4903.41);
+  near('1h', run(at(14), 3600, at(14, 6), 100, 500), 1321.43);
+  near('15m at open', run(at(14), 900, at(14), 0, 200), 631.58);
+  near('1d past close', run(day, 86400, at(24, 1), 777, 24563), 777);
+  near('15m, 9 s in, no profile', run(at(14), 900, at(14, 0, 9), 10, 200, null), 333.33);
+
+  const blend = blendProfiles([{ profile: P, weight: 300 }, { profile: null, weight: 100 }]);
+  near('blend hour 0', blend?.[0], 0.032917, 1e-6);
+  near('blend hour 14', blend?.[14], 0.100417, 1e-6);
+
+  // n full days before `day` with hour 14 at 3x, plus some of today's hours, which must be ignored.
+  const candles = n => [
+    ...Array.from({ length: n * 24 }, (_, i) => [day - n * 86400 + i * 3600, i % 24 === 14 ? 3 : 1]),
+    ...Array.from({ length: 23 }, (_, h) => [at(h), h === 0 ? 1000 : 1]),
+  ];
+  near('hourlyProfile hour 14', hourlyProfile(candles(6), 5, 40, day)?.[14], 3 / 26, 1e-6);
+  const short = hourlyProfile(candles(4), 5, 40, day);
+  if (short !== null) errors.push(`hourlyProfile with 4 days: got ${short}, expected null`);
+  return errors;
+}
+
 // ---------- live data ----------
 const iso = t => new Date(t * 1000).toISOString();
 
@@ -141,10 +181,12 @@ function report({ name, errors }, detail) {
 
 // Dates run first and alone, because they change process.env.TZ.
 const dates = { name: 'dates', errors: checkDates() };
+const projection = { name: 'projection', errors: checkProjection() };
 const results = await Promise.all(EXCHANGES.map(checkExchange));
 
 report(dates, 'UTC days keep their date in New York, UTC and Seoul');
+report(projection, 'closing volume, profile blend and hourly profile match the backtested numbers');
 for (const r of results) report(r, 'totals and history match');
 const failed = results.filter(r => r.errors.length);
-console.log(`\n${failed.length ? `${failed.length} of ${results.length} exchanges failed` : `all ${results.length} exchanges ok`}, dates ${dates.errors.length ? 'failed' : 'ok'}`);
-process.exit(failed.length || dates.errors.length ? 1 : 0);
+console.log(`\n${failed.length ? `${failed.length} of ${results.length} exchanges failed` : `all ${results.length} exchanges ok`}, dates ${dates.errors.length ? 'failed' : 'ok'}, projection ${projection.errors.length ? 'failed' : 'ok'}`);
+process.exit(failed.length || dates.errors.length || projection.errors.length ? 1 : 0);

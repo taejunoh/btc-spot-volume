@@ -257,7 +257,7 @@ tr.off td { color: var(--fg-3); }
 
   <div class="notes">
     <p data-i18n="note1">All data comes straight from each exchange's public API in your browser and refreshes every 60 seconds. Volume is summed in the base asset (BTC), so USDT, USD, USDC, FDUSD, EUR and KRW markets add up directly.</p>
-    <p data-i18n="note2">USD value is each candle's BTC volume × the Binance BTC/USDT close. The rightmost candle is still in progress.</p>
+    <p data-i18n="note2">USD value is each candle's BTC volume × the Binance BTC/USDT close. The rightmost candle is still in progress. Projected volume is an estimate from volume so far, usual volume by hour, and the last 20 candles; it's rough early in a candle.</p>
     <p data-i18n="note3">Gate and HTX have faced persistent allegations of inflating volume through wash trading, so they're marked Flagged and left out of the default Trusted exchanges preset. Share over time uses a rolling 24-hour sum (7 days on the daily chart) instead of single candles to cut noise.</p>
     <p data-i18n="note4">Daily candles run on UTC days. HTX and Bithumb close their own days at other hours, so their daily volume is rebuilt from shorter candles; for Bithumb days more than about a week old, the 4-hour candle that spans midnight UTC is split evenly by hour. Some exchanges (such as Bybit) may be blocked depending on your region; failed exchanges drop out of the total and show in the Status column.</p>
   </div>
@@ -337,6 +337,7 @@ const T = {
     ohlcC: '종',
     totalVol: '합산 거래량 {v}',
     projected: '마감 시 예상 {v}',
+    projectedNote: '마감 시 예상 거래량은 현재까지 거래량, 시간대별 평소 거래량, 최근 20봉으로 추정한 값이며, 봉 초반에는 오차가 큽니다.',
     rvol: '20봉 평균 대비 {x}배',
     shareTitle: '점유율 추이',
     shareMix: '선택 거래소 구성비',
@@ -363,7 +364,7 @@ const T = {
     stOk: '● 정상',
     notSelected: '미선택',
     note1: '모든 데이터는 각 거래소의 공개 API에서 브라우저가 직접 가져오며 60초마다 갱신됩니다. 거래량은 기초자산(BTC) 수량을 합산하므로 USDT·USD·USDC·FDUSD·EUR·KRW 마켓을 그대로 더할 수 있습니다.',
-    note2: 'USD 환산은 각 봉의 BTC 거래량 × 바이낸스 BTC/USDT 종가입니다. 가장 오른쪽 봉은 진행 중인 봉입니다.',
+    note2: 'USD 환산은 각 봉의 BTC 거래량 × 바이낸스 BTC/USDT 종가입니다. 가장 오른쪽 봉은 진행 중인 봉입니다. 마감 시 예상 거래량은 현재까지 거래량, 시간대별 평소 거래량, 최근 20봉으로 추정한 값이며, 봉 초반에는 오차가 큽니다.',
     note3: '게이트와 HTX는 자전거래로 거래량이 부풀려졌다는 의혹을 받아 온 곳이라 ‘주의’로 표시하고, 기본값인 ‘신뢰 거래소’ 프리셋에서는 뺍니다. 점유율 추이는 봉 하나가 아니라 24시간(일봉은 7일) 이동 합계로 계산해 노이즈를 줄였습니다.',
     note4: '1일 봉은 UTC 날짜 기준입니다. HTX와 빗썸은 하루가 끝나는 시각이 달라서 더 짧은 봉을 합쳐 UTC 하루로 다시 계산합니다. 약 일주일보다 오래된 빗썸 일봉은 UTC 자정에 걸친 4시간봉을 시간별로 똑같이 나눠 넣습니다. 일부 거래소(바이비트 등)는 접속 지역에 따라 차단될 수 있으며, 실패한 거래소는 합산에서 빠지고 상태 열에 표시됩니다.',
   },
@@ -431,6 +432,7 @@ const T = {
     ohlcC: 'C',
     totalVol: 'Total volume {v}',
     projected: 'Projected at close {v}',
+    projectedNote: "Projected volume is an estimate from volume so far, usual volume by hour, and the last 20 candles; it's rough early in a candle.",
     rvol: 'RVOL {x}× vs 20-candle avg',
     shareTitle: 'Share over time',
     shareMix: 'Mix of selected exchanges',
@@ -457,7 +459,7 @@ const T = {
     stOk: '● OK',
     notSelected: 'Not selected',
     note1: "All data comes straight from each exchange's public API in your browser and refreshes every 60 seconds. Volume is summed in the base asset (BTC), so USDT, USD, USDC, FDUSD, EUR and KRW markets add up directly.",
-    note2: "USD value is each candle's BTC volume × the Binance BTC/USDT close. The rightmost candle is still in progress.",
+    note2: "USD value is each candle's BTC volume × the Binance BTC/USDT close. The rightmost candle is still in progress. Projected volume is an estimate from volume so far, usual volume by hour, and the last 20 candles; it's rough early in a candle.",
     note3: "Gate and HTX have faced persistent allegations of inflating volume through wash trading, so they're marked Flagged and left out of the default Trusted exchanges preset. Share over time uses a rolling 24-hour sum (7 days on the daily chart) instead of single candles to cut noise.",
     note4: "Daily candles run on UTC days. HTX and Bithumb close their own days at other hours, so their daily volume is rebuilt from shorter candles; for Bithumb days more than about a week old, the 4-hour candle that spans midnight UTC is split evenly by hour. Some exchanges (such as Bybit) may be blocked depending on your region; failed exchanges drop out of the total and show in the Status column.",
   },
@@ -656,6 +658,7 @@ const state = {
   selected: new Set(parseEx(qs.get('ex')) || parseEx((store.get('selected', null) || []).join(',')) || PRESETS.trusted),
   data: {},      // exId -> { vol: Map<t, btc>, status: 'ok'|'partial'|'error'|'loading', errors: [] }
   price: [],     // [{time, open, high, low, close}]
+  asOf: 0,       // when the latest load started (sec): volume is only as new as that
   priceSource: '',
   loadSeq: 0,
 };
@@ -673,6 +676,16 @@ function fmtUsd(v) {
   return '$' + v.toFixed(0);
 }
 const fmtVal = v => state.unit === 'usd' ? fmtUsd(v) : fmtBtc(v) + ' BTC';
+// Two significant digits, so an estimate doesn't read as a measurement. Rounds up when
+// rounding down would show less than the volume already traded.
+const nfSig2 = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 });
+function approx(v, traded) {
+  const r = Number(v.toPrecision(2));
+  if (r >= traded || !v) return r;
+  const step = 10 ** (Math.floor(Math.log10(v)) - 1);
+  return Math.ceil(v / step) * step;
+}
+const fmtApprox = (v, traded) => '≈' + (state.unit === 'usd' ? fmtUsd(approx(v, traded)) : nfSig2.format(approx(v, traded)) + ' BTC');
 const fmtPx = v => nf0.format(v);
 // The chart draws UTC; shift intraday candles to local wall time. Daily candles are UTC days, so they keep their UTC date.
 let tzShift;
@@ -730,11 +743,58 @@ async function loadPrice(tf, seq) {
   }
 }
 
+// Usual volume by UTC hour, for the projection. US and Korean exchanges keep their own hours.
+const PROFILE_GROUP = { coinbase: 'us', kraken: 'us', bitstamp: 'us', upbit: 'kr', bithumb: 'kr' };  // others: global
+const PROFILE_SOURCES = {
+  global: { maxDays: 40, async fetch() {
+    const rows = await getJSON('https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=1000');
+    return rows.map(r => [r[0] / 1000, +r[5]]);
+  } },
+  us: { maxDays: 11, async fetch() {
+    const rows = await getJSON('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600');
+    return rows.map(r => [r[0], +r[5]]);
+  } },
+  kr: { maxDays: 7, fetch: () => upbitLike('https://api.upbit.com', 'KRW-BTC', 'minutes/60', 200, { viaProxy: true }) },
+};
+const PROFILE_KEEP = 7 * 86400;    // an older cached profile is dropped
+const PROFILE_RETRY_MS = 600_000;
+const profileCache = {};           // group -> { day, profile, retryAt, busy }
+const utcToday = () => Math.floor(Date.now() / 86_400_000) * 86400;
+
+function profileOf(group) {
+  const c = profileCache[group];
+  return c?.profile && utcToday() - c.day <= PROFILE_KEEP ? c.profile : null;
+}
+
+// Once per UTC day, since only full days count.
+async function loadProfile(group) {
+  const c = profileCache[group] ||= { ...store.get('profile.' + group, {}), retryAt: 0, busy: false };
+  const today = utcToday();
+  if (c.day === today || c.busy || Date.now() < c.retryAt) return;
+  c.busy = true;
+  let changed = false;
+  try {
+    const { fetch, maxDays } = PROFILE_SOURCES[group];
+    const profile = hourlyProfile(await fetch(), 5, maxDays, today);
+    if (!profile) throw new Error('too few full days');
+    Object.assign(c, { day: today, profile });
+    store.set('profile.' + group, { day: today, profile });
+    changed = true;
+  } catch {
+    c.retryAt = Date.now() + PROFILE_RETRY_MS;
+  }
+  c.busy = false;
+  if (changed && state.price.length) renderAll();
+}
+
 let refreshTimer = null;
 async function loadAll({ soft = false } = {}) {
   const seq = ++state.loadSeq;
   const tf = TF[state.tf];
+  state.asOf = Date.now() / 1000;
   setBusy(true);
+  // Not awaited: the projection can wait, the chart can't.
+  for (const group of Object.keys(PROFILE_SOURCES)) loadProfile(group);
   if (!soft) {
     state.data = {};
     for (const ex of EXCHANGES) state.data[ex.id] = { vol: new Map(), status: 'loading', errors: [], okMarkets: [] };
@@ -753,6 +813,65 @@ async function loadAll({ soft = false } = {}) {
   refreshTimer = setTimeout(() => loadAll({ soft: true }), REFRESH_MS);
 }
 function setBusy(b) { document.getElementById('dot').classList.toggle('busy', b); }
+
+// ---------- projection ----------
+// Pure functions: volumes in BTC, times in seconds, a profile is 24 UTC-hour shares summing to 1.
+const PREV_N = 20;          // completed candles that set the recent average
+const AVG_PULL = 0.1;       // pull toward the recent average, keeps early readings steady
+
+// Share of a day's volume that usually trades in [a, b). Each hour's share is spread evenly over its hour.
+function profileWeight(profile, a, b) {
+  let sum = 0;
+  for (let at = a; at < b;) {
+    const hour = Math.floor(at / 3600);
+    const end = Math.min(b, (hour + 1) * 3600);
+    sum += profile[hour % 24] * (end - at) / 3600;
+    at = end;
+  }
+  return sum;
+}
+
+// Closing volume of the open candle. prev holds completed totals, oldest first.
+function projectClose({ total, prev, profile, start, sec, now }) {
+  const x = Math.min(1, Math.max(0, (now - start) / sec));
+  if (x === 1) return total;
+  const linear = total / Math.max(0.03, x);
+  const prevSum = prev.reduce((a, v) => a + v, 0);
+  if (!profile || prev.length < PREV_N || !prevSum) return linear;
+  const whole = profileWeight(profile, start, start + sec);
+  const before = profileWeight(profile, start - PREV_N * sec, start);
+  if (!whole || !before) return linear;
+  const done = profileWeight(profile, start, start + x * sec) / whole;  // share of this candle's usual volume already due
+  const usual = prevSum / before * whole;                               // recent volume, adjusted to these hours
+  return total + (1 - done) * (total + AVG_PULL * usual) / (done + AVG_PULL);
+}
+
+// Weighted mean of profiles; a missing one counts as flat.
+function blendProfiles(entries) {
+  const used = entries.filter(e => e.weight > 0);
+  if (!used.some(e => e.profile)) return null;
+  const weight = used.reduce((a, e) => a + e.weight, 0);
+  return Array.from({ length: 24 }, (_, h) => used.reduce((a, e) => a + e.weight * (e.profile ? e.profile[h] : 1 / 24), 0) / weight);
+}
+
+// Profile from [tSec, baseVolume] 1h candles. Only full UTC days before today, so half a day can't skew it.
+function hourlyProfile(rows, minDays = 5, maxDays = Infinity, today) {
+  const byDay = new Map();
+  for (const [at, v] of rows) {
+    if (at >= today) continue;
+    const day = Math.floor(at / 86400);
+    if (!byDay.has(day)) byDay.set(day, new Map());
+    byDay.get(day).set(Math.floor(at / 3600) % 24, v);
+  }
+  const days = [...byDay].sort((a, b) => a[0] - b[0])
+    .map(([, hours]) => ({ hours, total: [...hours.values()].reduce((a, v) => a + v, 0) }))
+    .filter(d => d.hours.size >= 23 && d.total > 0)  // one missing hour is tolerated
+    .slice(-maxDays);
+  if (days.length < minDays) return null;
+  const mean = Array.from({ length: 24 }, (_, h) => days.reduce((a, d) => a + (d.hours.get(h) || 0) / d.total, 0) / days.length);
+  const sum = mean.reduce((a, v) => a + v, 0);
+  return mean.map(v => v / sum);
+}
 
 // ---------- derived series ----------
 function activeIds() {
@@ -776,23 +895,36 @@ function rows() {
   const pxs = state.price.slice(-N);
   const ids = activeIds();
   const out = pxs.map(p => {
-    const per = {};
-    let total = 0;
+    const per = {}, perBtc = {};
+    let total = 0, totalBtc = 0;
     for (const id of ids) {
       let v = state.data[id].vol.get(p.time) || 0;
+      perBtc[id] = v; totalBtc += v;
       if (state.unit === 'usd') v *= p.close;
       per[id] = v; total += v;
     }
-    return { ...p, per, total };
+    return { ...p, per, total, perBtc, totalBtc };
   });
-  // The last candle is still open: project its total from the share of the interval that has passed.
+  // The last candle is still open: project its total from the volume so far, the usual hours and recent candles.
+  // The hour profile is blended by where the selected volume has come from lately (last 96 completed candles).
+  const recent = out.slice(0, -1).slice(-96);
+  const profile = blendProfiles(Object.keys(PROFILE_SOURCES).map(group => ({
+    profile: profileOf(group),
+    weight: ids.filter(id => (PROFILE_GROUP[id] || 'global') === group)
+      .reduce((a, id) => a + recent.reduce((s, d) => s + d.perBtc[id], 0), 0),
+  })));
   // RVOL compares a candle with the average of the 20 completed candles up to it (the open one uses the 20 before it).
   const sec = TF[state.tf].sec;
   out.forEach((d, i) => {
     const last = i === out.length - 1;
     const from = last ? i - MA_N : i - MA_N + 1, to = last ? i : i + 1;
     d.ma = from >= 0 ? out.slice(from, to).reduce((a, x) => a + x.total, 0) / MA_N : null;
-    d.projected = last ? d.total / Math.min(1, Math.max(0.03, (Date.now() / 1000 - d.time) / sec)) : null;
+    d.projected = null;
+    if (last) {
+      const prev = out.slice(Math.max(0, i - PREV_N), i).map(x => x.totalBtc);
+      const btc = projectClose({ total: d.totalBtc, prev, profile, start: d.time, sec, now: state.asOf });
+      d.projected = state.unit === 'usd' ? btc * d.close : btc;
+    }
     d.rvol = d.ma ? (last ? d.projected : d.total) / d.ma : null;
   });
   return out;
@@ -1080,8 +1212,8 @@ function renderLegend(at) {
       <span class="ohlc">${t('ohlcO')} <b>${fmtPx(d.open)}</b> ${t('ohlcH')} <b>${fmtPx(d.high)}</b> ${t('ohlcL')} <b>${fmtPx(d.low)}</b> ${t('ohlcC')} <b>${fmtPx(d.close)}</b> <span style="color:var(${chg >= 0 ? '--up' : '--down'})">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</span></span>
       <span class="tot">${t('totalVol', { v: fmtVal(d.total) })}</span>${miss.failed ? `
       <span class="err">${t('countOf', miss)}</span>` : ''}
-      ${d.projected != null ? `<span class="t">${t('projected', { v: fmtVal(d.projected) })}</span>` : ''}
-      ${d.rvol != null ? `<span class="t">${t('rvol', { x: d.rvol.toFixed(2) })}</span>` : ''}
+      ${d.projected != null ? `<span class="t" title="${t('projectedNote')}">${t('projected', { v: fmtApprox(d.projected, d.total) })}</span>` : ''}
+      ${d.rvol != null ? `<span class="t">${t('rvol', { x: d.rvol.toFixed(d.projected != null ? 1 : 2) })}</span>` : ''}
     </div>
     <div class="rows num">${sorted.map(([id, v]) => `<span class="it" style="--c:var(${BYID[id].color})"><i></i>${exName(BYID[id])} <b>${fmtVal(v)}</b> <em>${d.total ? (v / d.total * 100).toFixed(1) : '0.0'}%</em></span>`).join('')}</div>`;
 }
